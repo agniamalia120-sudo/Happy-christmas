@@ -42,8 +42,8 @@ function sfx(k){if(!AC||!mu)return;const n=AC.currentTime;
 
 
 // ===== PHOTOS: put your images here =====
-const FOTO_1='1.jpg'; // photo in the frame (put 1.jpg in the same folder)
-const FOTO_2='2.jpg'; // letter background (put 2.jpg in the same folder)
+const FOTO_1='FOTO_1.jpg'; // photo in the frame (same folder as this file)
+const FOTO_2='FOTO_2.jpg'; // letter background (same folder as this file)
 const c=document.getElementById('c'),x=c.getContext('2d'),H=320,K=46;let W=180,hy=100,cx=90;
 function fit(){const a=innerWidth/innerHeight;W=Math.max(140,Math.min(640,Math.round(H*a)));cx=W/2;c.width=W;c.height=H;const s=document.getElementById('sn');s.width=W;s.height=H}
 fit();addEventListener('resize',fit);
@@ -131,7 +131,7 @@ function frame(){
  if(!run&&!won){x.textAlign='center';x.fillStyle=over?'#ff6a6a':'#ffe9a0';x.font='bold 14px monospace';x.fillText(over?'GAME OVER':'SANTA FLIES',W/2,70);x.font='9px monospace';x.fillStyle='#fff';x.fillText(over?'Gifts: '+score+'/50. Tap to retry':'Tap to start, swipe L/R',W/2,84);x.textAlign='left'}
  snow();requestAnimationFrame(frame)}
 const E=document.getElementById('end'),ph=document.getElementById('ph'),p1=document.getElementById('p1');
-p1.onerror=()=>{ph.textContent='photo 1 (1.jpg)'};p1.src=FOTO_1;
+p1.onerror=()=>{ph.textContent='FOTO_1.jpg not found'};p1.src=FOTO_1;
 E.style.background='linear-gradient(rgba(12,4,6,.5),rgba(12,4,6,.68)),url('+FOTO_2+') center/cover #1a0a0e';
 const sn=document.getElementById('sn'),sg=sn.getContext('2d'),fl=[];
 for(let i=0;i<Math.max(70,W/3|0);i++)fl.push({x:Math.random()*W,y:Math.random()*320,v:rnd(.25,.8),r:Math.random()<.3?2:1,p:Math.random()*6});
