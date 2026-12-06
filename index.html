@@ -44,9 +44,9 @@ function sfx(k){if(!AC||!mu)return;const n=AC.currentTime;
 // ===== PHOTOS: put your images here =====
 const FOTO_1='FOTO_1.jpg'; // photo in the frame (same folder as this file)
 const FOTO_2='FOTO_2.jpg'; // letter background (same folder as this file)
-const c=document.getElementById('c'),x=c.getContext('2d'),H=320,K=46;let W=180,hy=100,cx=90;
-function fit(){const a=innerWidth/innerHeight;W=Math.max(140,Math.min(640,Math.round(H*a)));cx=W/2;c.width=W;c.height=H;const s=document.getElementById('sn');s.width=W;s.height=H}
-fit();addEventListener('resize',fit);
+const c=document.getElementById('c'),x=c.getContext('2d'),H=320;let K=46,W=180,hy=100,cx=90;
+function fit(){const a=innerWidth/innerHeight;W=Math.max(140,Math.min(640,Math.round(H*a)));cx=W/2;K=Math.max(46,Math.min(W*.2,100));c.width=W;c.height=H;const s=document.getElementById('sn');s.width=W;s.height=H}
+fit();addEventListener('resize',fit);[FOTO_1,FOTO_2].forEach(u=>{const i=new Image();i.src=u});
 const R=(a,b,w,h,k)=>{x.fillStyle=k;x.fillRect(Math.round(a),Math.round(b),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))};
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const GOLD='#c8993f',RED='#d42a2a';
@@ -55,9 +55,9 @@ const stars=[[18,14],[62,38],[140,22],[165,62],[100,8],[30,70]];
 const py=d=>hy+130/d,pyg=d=>hy+420/d,px=(X,d)=>cx+X*K/d;
 function move(d){initAudio();sfx(d?'move':'tap');if(won||performance.now()<lock)return;if(!run){run=true;over=false;score=0;stack=[];objs=[];return}tl=Math.max(-1,Math.min(1,tl+d))}
 let sx0=0;
-c.addEventListener('pointerdown',e=>sx0=e.clientX);
-addEventListener('pointerup',e=>{const dx=e.clientX-sx0;if(!run){move(0);return}
- if(Math.abs(dx)>20)move(dx>0?1:-1);else{const r=c.getBoundingClientRect();move(e.clientX<r.left+r.width/2?-1:1)}});
+function lane(e){const r=c.getBoundingClientRect(),f=(e.clientX-r.left)/r.width,n=f<.34?-1:f>.66?1:0;if(n!=tl){tl=n;sfx('move')}}
+c.addEventListener('pointerdown',e=>{initAudio();if(!run)move(0);else lane(e)});
+c.addEventListener('pointermove',e=>{if(e.buttons&&run)lane(e)});
 addEventListener('keydown',e=>{if(['ArrowLeft','KeyA'].includes(e.code))move(-1);else if(['ArrowRight','KeyD'].includes(e.code))move(1);else if(e.code=='Space')move(0)});
 
 function sparkle(a,b,s,al){x.globalAlpha=al;R(a-1,b-s,2,s*2,'#ffe9a0');R(a-s,b-1,s*2,2,'#ffe9a0');R(a-1,b-1,2,2,'#fff');x.globalAlpha=.25;R(a-3,b-3,6,6,'#ffd060');x.globalAlpha=1}
