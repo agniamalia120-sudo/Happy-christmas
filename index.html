@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Santa Terbang</title>
+<style>
+:root{--bg:#0d1230;--fg:#e8eeff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1230;--fg:#e8eeff}}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 0,#1f3a7a,var(--bg) 70%);color:var(--fg);font-family:ui-monospace,Menlo,Consolas,monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+#w{position:fixed;left:0;top:0;width:100%;height:100vh;height:100dvh;container-type:inline-size}canvas{width:100%;height:100%;box-sizing:border-box;image-rendering:pixelated;border:3px solid #2b3570;border-radius:6px;touch-action:none;background:#14204a}
+#end{position:absolute;inset:0;display:none;overflow:hidden;box-sizing:border-box;background:#1a0a0e;border:3px solid #2b3570;border-radius:6px;text-align:center}
+#in{height:100%;overflow:auto;box-sizing:border-box;padding:4cqw max(4cqw,calc((100% - 560px)/2)) 12cqw}
+#ph{width:70%;aspect-ratio:1;margin:4px auto;border:4px solid #ffe9a0;background:#1b2760 center/cover;display:flex;align-items:center;justify-content:center;font:11px ui-monospace,monospace;color:#cfd8ff;cursor:pointer}
+.row{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin-top:6px}
+.row h1{margin:0;font:bold clamp(20px,7cqw,32px) Georgia,serif;color:#ffe9a0}
+#end p{font:clamp(12px,4.2cqw,18px)/1.55 Georgia,serif;text-align:left;margin:8px 0;padding:0;opacity:1;color:#e8eeff}
+#end button{font:clamp(12px,4cqw,16px) ui-monospace,monospace;padding:6px 12px;background:#d42a2a;color:#fff;border:0;border-radius:4px;cursor:pointer}
+
+p{margin:0;font-size:12px;opacity:.8;text-align:center;padding:0 12px}
+#stk{width:clamp(48px,14cqw,80px);height:auto}body>p{display:none}canvas,#end{border:0;border-radius:0}
+#sn{position:absolute;left:0;top:0;border:0;background:none;pointer-events:none}#ph img{width:100%;height:100%;object-fit:cover;display:block}</style></head><body>
+<div id="w"><canvas id="c" width="180" height="320"></canvas>
+<div id="end"><div id="in"><div id="ph"><img id="p1" alt=""></div>
+<div class="row"><h1>Happy Christmas</h1><svg id="stk" width="48" height="42" viewBox="0 0 32 28" shape-rendering="crispEdges"></svg></div>
+<div id="msg"></div><button id="again">Play again</button></div>
+</div><canvas id="sn" width="180" height="320"></canvas></div>
+<p>Swipe left/right (or use ← → / A D) to change lanes. Catch the gifts, avoid the storm clouds!</p>
+<script>
+// ===== AUDIO (synthesized carols + sound effects) =====
+const SONG=[[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,4],[65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[64,.5],[64,.5],[64,1],[62,1],[62,1],[64,1],[62,2],[67,2],
+[67,1],[72,1],[72,.5],[74,.5],[72,.5],[71,.5],[69,1],[69,1],[69,1],[74,1],[74,.5],[76,.5],[74,.5],[72,.5],[71,1],[67,1],[67,1],[76,1],[76,.5],[77,.5],[76,.5],[74,.5],[72,1],[69,1],[67,.5],[67,.5],[69,1],[74,1],[71,1],[72,3],[0,1]];
+let AC,mu=true,si=0,nt=0;
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function tone(f,t0,d,ty,v){const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d+.02)}
+function sched(){if(!AC||!mu)return;while(nt<AC.currentTime+.3){const [m,b]=SONG[si],d=b*.3;if(m){tone(mf(m),nt,d*.95,'triangle',.07);tone(mf(m+12),nt,d*.5,'sine',.025)}nt+=d;si=(si+1)%SONG.length}}
+function initAudio(){if(AC){if(AC.state=='suspended')AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)();nt=AC.currentTime+.1;setInterval(sched,100)}catch(e){}}
+function sfx(k){if(!AC||!mu)return;const n=AC.currentTime;
+ if(k=='move'||k=='tap'){tone(520,n,.08,'square',.04);tone(780,n+.05,.08,'square',.03)}
+ else if(k=='gift'){[784,988,1319].forEach((f,i)=>tone(f,n+i*.07,.15,'triangle',.08))}
+ else if(k=='over'){[330,262,196].forEach((f,i)=>tone(f,n+i*.16,.25,'sawtooth',.06))}
+ else if(k=='win'){[523,659,784,1047].forEach((f,i)=>tone(f,n+i*.12,.3,'triangle',.08))}}
+
+
+// ===== PHOTOS: put your images here =====
+const FOTO_1='1.jpg'; // photo in the frame (put 1.jpg in the same folder)
+const FOTO_2='2.jpg'; // letter background (put 2.jpg in the same folder)
+const c=document.getElementById('c'),x=c.getContext('2d'),H=320,K=46;let W=180,hy=100,cx=90;
+function fit(){const a=innerWidth/innerHeight;W=Math.max(140,Math.min(640,Math.round(H*a)));cx=W/2;c.width=W;c.height=H;const s=document.getElementById('sn');s.width=W;s.height=H}
+fit();addEventListener('resize',fit);
+const R=(a,b,w,h,k)=>{x.fillStyle=k;x.fillRect(Math.round(a),Math.round(b),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const GOLD='#c8993f',RED='#d42a2a';
+let over=false,lock=0,won=false,t=0,run=false,score=0,best=0,tl=0,lp=0,hit=0,objs=[],stack=[],sp=[],spawn=0,gspawn=0,dist=0,speed=.022;
+const stars=[[18,14],[62,38],[140,22],[165,62],[100,8],[30,70]];
+const py=d=>hy+130/d,pyg=d=>hy+420/d,px=(X,d)=>cx+X*K/d;
+function move(d){initAudio();sfx(d?'move':'tap');if(won||performance.now()<lock)return;if(!run){run=true;over=false;score=0;stack=[];objs=[];return}tl=Math.max(-1,Math.min(1,tl+d))}
+let sx0=0;
+c.addEventListener('pointerdown',e=>sx0=e.clientX);
+addEventListener('pointerup',e=>{const dx=e.clientX-sx0;if(!run){move(0);return}
+ if(Math.abs(dx)>20)move(dx>0?1:-1);else{const r=c.getBoundingClientRect();move(e.clientX<r.left+r.width/2?-1:1)}});
+addEventListener('keydown',e=>{if(['ArrowLeft','KeyA'].includes(e.code))move(-1);else if(['ArrowRight','KeyD'].includes(e.code))move(1);else if(e.code=='Space')move(0)});
+
+function sparkle(a,b,s,al){x.globalAlpha=al;R(a-1,b-s,2,s*2,'#ffe9a0');R(a-s,b-1,s*2,2,'#ffe9a0');R(a-1,b-1,2,2,'#fff');x.globalAlpha=.25;R(a-3,b-3,6,6,'#ffd060');x.globalAlpha=1}
+function aurora(){
+ for(let i=0;i<W;i+=2){
+  const top=6+Math.sin(i*.04+t*.02)*10,h=hy-8-top-Math.sin(i*.08-t*.03)*8;
+  for(let y=0;y<h;y+=2){const f=y/h;x.globalAlpha=Math.min(1,f*1.3)*.5*(.6+.4*Math.sin(i*.06+t*.03));
+   const m=(i/W+t*.002)%1;R(i,top+y,2,2,m>.5?(f<.6?'#9a5de0':'#4fd6a0'):(f<.5?'#2a8f6a':'#3fe0a0'))}}
+ x.globalAlpha=1}
+function horizon(){
+ for(let i=-20;i<W+40;i+=46){const h=34+Math.abs(Math.sin(i*1.7))*24,k=(i/46|0)%2?'#34407f':'#2c3470';for(let y=0;y<h;y+=2){const w=(y+2)*1.5;R(i-w/2,hy-h+y,w,2,y<h*.28?'#e6f2ff':k)}}}
+function ground(){
+ for(let y=hy;y<H;y+=2){const f=(y-hy)/(H-hy);const r=40+f*150|0,g=58+f*160|0,b=110+f*130|0;R(0,y,W,2,`rgb(${r},${g},${b})`)}
+ for(let i=0;i<10;i++){const d=((i*.8-dist)%8+8)%8+.8;const y=pyg(d);if(y<H){x.globalAlpha=.25;R(0,y,W,1,'#fff');x.globalAlpha=1}}
+ for(let l=-1;l<=1;l++)for(let i=0;i<9;i++){const d=((i*.9-dist*1.0)%8+8)%8+.8;x.globalAlpha=.55;R(px(l,d),py(d),Math.max(1,2/d),Math.max(1,2/d),'#ffe9a0');x.globalAlpha=1}}
+const PAL=[['#d42a2a','#fff'],['#3fae3f','#e8c040'],['#3a78e0','#ffe14a'],['#f0c030','#d42a2a'],['#9a5de0','#fff'],['#f08a30','#3a78e0'],['#f06aa8','#fff'],['#30c8d8','#d42a2a']];
+function gift(X,Y,s,k){const w=15*s,h=12*s,a=PAL[k][0],r=PAL[k][1];
+ R(X-w/2,Y-h,w,h,a);R(X-w/6,Y-h,w/3,h,r);R(X-w/2,Y-h*.6,w,h*.25,r);R(X-w/3,Y-h-h*.15,w*.66,h*.15,r)}
+function cloud(X,Y,s){R(X-14*s,Y-9*s,28*s,9*s,'#4a4f70');R(X-9*s,Y-15*s,18*s,7*s,'#6a7098');R(X-3*s,Y,4*s,5*s,'#ffe14a');R(X,Y+4*s,4*s,4*s,'#ffe14a')}
+function house(X,Y,s){const w=34*s,h=24*s;R(X-w/2,Y-h,w,h,'#8a4b36');R(X-w/2,Y-h*.9,w,h*.1,'#a05a40');
+ for(let i=0;i<7;i++)R(X-w/2-2*s+i*5*s,Y-h-8*s+((i%2)?2*s:0),5*s,9*s,i%2?'#e6f2ff':'#8fb4dd');
+ R(X-w/2,Y-h*1.05,w,3*s,'#e6f2ff');R(X-w/3,Y-h*.7,7*s,7*s,'#ffd45a');R(X+w/6,Y-h*.7,7*s,7*s,'#ffb23a');R(X-3*s,Y-11*s,7*s,11*s,'#5a3320')}
+function tree(X,Y,s){R(X-2*s,Y-7*s,4*s,7*s,'#5a3a1c');R(X-8*s,Y-16*s,16*s,10*s,'#2f7a38');R(X-6*s,Y-26*s,12*s,10*s,'#3c9444');R(X-3*s,Y-33*s,6*s,8*s,'#4aa855');R(X-3*s,Y-34*s,6*s,2*s,'#fff');R(X-5*s,Y-20*s,2*s,2*s,RED);R(X+3*s,Y-13*s,2*s,2*s,'#ffd45a')}
+function deer(X,Y,s){const Q=(a,b,w,h,k)=>R(X+a*s,Y+b*s,w*s,h*s,k),f=(t>>3)&1;
+ Q(-3,-3,3,4+f*2,'#7a4c26');Q(0,-3,3,4+(1-f)*2,'#7a4c26');Q(-3,0,2,2,'#222');Q(1,0,2,2,'#222');
+ Q(-10,-24,20,22,'#8a5a30');Q(-6,-20,5,5,'#6e4524');Q(2,-15,5,5,'#a06a38');Q(-10,-13,20,2,'#3b8a3b');
+ Q(-2,-12,4,5,'#fff');
+ Q(-5,-33,10,10,'#9a6a3e');Q(-9,-31,4,4,'#8a5a30');Q(5,-31,4,4,'#8a5a30');
+ Q(-9,-46,2,14,'#5a3a1c');Q(-13,-46,6,2,'#5a3a1c');Q(7,-46,2,14,'#5a3a1c');Q(7,-46,6,2,'#5a3a1c');Q(-11,-40,3,2,'#5a3a1c');Q(8,-40,3,2,'#5a3a1c')}
+function sleigh(X,Y,s){const Q=(a,b,w,h,k)=>R(X+a*s,Y+b*s,w*s,h*s,k);
+ Q(-19,-6,6,6,GOLD);Q(13,-6,6,6,GOLD);Q(-20,-8,8,3,'#e0b050');Q(12,-8,8,3,'#e0b050');
+ Q(-17,-18,34,13,'#9a6a2a');Q(-14,-14,28,2,'#7a4c1c');Q(-17,-20,34,3,GOLD);
+ Q(-20,-28,4,16,GOLD);Q(16,-28,4,16,GOLD);Q(-21,-30,6,4,'#e0b050');Q(15,-30,6,4,'#e0b050');
+ Q(-9,-42,18,22,RED);Q(-9,-30,18,3,'#111');Q(-3,-31,6,5,'#e8c040');
+ Q(-13,-40,5,13,'#c42222');Q(8,-40,5,13,'#c42222');Q(-14,-29,6,4,'#fff');Q(8,-29,6,4,'#fff');
+ Q(-7,-52,14,11,'#fff');Q(-5,-44,10,2,'#e8e8f0');
+ Q(-8,-60,16,8,RED);Q(-9,-53,18,3,'#fff');Q(6,-58,6,6,'#fff');
+ stack.forEach((k,i)=>{const L=i/10|0,j=i%10,row=j/5|0,col=j%5,gx=(col-2)*7.4,a=PAL[k][0],r=PAL[k][1],gy=-19+L*6-row*6+Math.sin(t*.1+i)*.4;
+  Q(gx-3.5,gy-6,7,6,a);Q(gx-1,gy-6,2,6,r);Q(gx-3.5,gy-3.5,7,1.5,r)})}
+function frame(){
+ t++;
+ const g=x.createLinearGradient(0,0,0,hy);g.addColorStop(0,'#101a4a');g.addColorStop(1,'#3a3f80');x.fillStyle=g;x.fillRect(0,0,W,hy);
+ aurora();stars.forEach((s,i)=>sparkle(s[0]/180*W,s[1],3+Math.sin(t*.05+i)*1.5|0,.9));
+ horizon();ground();
+ const bob=Math.sin(t*.08)*2;
+ if(run){
+  speed=.026+Math.min(score,50)*.0003;dist+=speed;lp+=(tl-lp)*.2;
+  if(--spawn<=0){spawn=rnd(40,60);
+   const r0=Math.random();if(r0<.8){const l=[-1,0,1][Math.random()*3|0];objs.push({y:'g',lane:l,d:7,k:Math.random()*8|0});if(r0>.7){const o=[-1,0,1].filter(z=>z!=l);objs.push({y:'c',lane:o[Math.random()*2|0],d:7})}}
+   else{const free=[-1,0,1][Math.random()*3|0];[-1,0,1].forEach(l=>{if(l!=free&&Math.random()<.45)objs.push({y:'c',lane:l,d:7})})}}
+  if(--gspawn<=0){gspawn=rnd(10,22)*Math.min(1,300/W);const sd=Math.random()<.5?1:-1;objs.push({y:Math.random()<.12?'h':'t',X:sd*rnd(2.2,Math.max(5,W/K*.8)),d:8})}
+  if(hit>0)hit--;
+  objs=objs.filter(o=>{o.d-=speed;
+   if(o.y=='g'&&o.d<1.1&&o.d>.85&&Math.abs(o.lane-lp)<.6){score++;best=Math.max(best,score);stack.push(o.k);sfx('gift');if(score>=50&&!won){won=true;sfx('win');setTimeout(showEnd,900)}for(let i=0;i<8;i++)sp.push({x:px(lp,1),y:py(1)-30,vx:rnd(-1.2,1.2),vy:rnd(-1.5,.5),l:22});return false}
+   if(o.y=='c'&&o.d<1.1&&o.d>.85&&!hit&&Math.abs(o.lane-lp)<.55){run=false;over=true;sfx('over');lock=performance.now()+700;}
+   return o.d>((o.y=='h'||o.y=='t')?1.15:.6)});
+  if(t%2==0)sp.push({x:px(lp,1)+rnd(-8,8),y:py(1)+2,vx:rnd(-.3,.3),vy:.8,l:20});
+ }else{lp=Math.sin(t*.03)*.15}
+ const all=objs.map(o=>({...o}));all.push({y:'D',d:1.45},{y:'S',d:1});all.sort((a,b)=>b.d-a.d);
+ all.forEach(o=>{const s=1/o.d;
+  if(o.y=='h')house(px(o.X,o.d),pyg(o.d),s);else if(o.y=='t')tree(px(o.X,o.d),pyg(o.d),s);
+  else if(o.y=='g')gift(px(o.lane,o.d),py(o.d)+Math.sin(t*.1+o.d*5)*1.5*s,s*1.2,o.k);
+  else if(o.y=='c')cloud(px(o.lane,o.d),py(o.d),s*1.2);
+  else if(o.y=='D')deer(px(lp,o.d),py(o.d)+bob*s,s);
+  else if(hit%8<4){const X=px(lp,1),Y=py(1)+bob;
+   x.fillStyle='#d8b05a';const X2=px(lp,1.45),Y2=py(1.45)+bob/1.45-10;
+   for(let i=0;i<=10;i++){const f=i/10;R(X-12+(X2-12-(X-12))*f,Y-14+(Y2-(Y-14))*f,1,1,'#d8b05a');R(X+12+(X2+12-(X+12))*f,Y-14+(Y2-(Y-14))*f,1,1,'#d8b05a')}
+   sleigh(X,Y,1)}});
+ sp=sp.filter(p=>{p.x+=p.vx;p.y+=p.vy;return--p.l>0});sp.forEach(p=>{x.globalAlpha=p.l/22;R(p.x,p.y,2,2,'#ffe9a0')});x.globalAlpha=1;
+ x.font='bold 10px monospace';x.textAlign='right';x.fillStyle='#fff';x.fillText('Gifts: '+score+'/50',W-6,14);x.font='8px monospace';x.fillStyle='#cfd8ff';x.fillText('Best: '+best,W-6,25);x.textAlign='left';
+ if(!run&&!won){x.textAlign='center';x.fillStyle=over?'#ff6a6a':'#ffe9a0';x.font='bold 14px monospace';x.fillText(over?'GAME OVER':'SANTA FLIES',W/2,70);x.font='9px monospace';x.fillStyle='#fff';x.fillText(over?'Gifts: '+score+'/50. Tap to retry':'Tap to start, swipe L/R',W/2,84);x.textAlign='left'}
+ snow();requestAnimationFrame(frame)}
+const E=document.getElementById('end'),ph=document.getElementById('ph'),p1=document.getElementById('p1');
+p1.onerror=()=>{ph.textContent='photo 1 (1.jpg)'};p1.src=FOTO_1;
+E.style.background='linear-gradient(rgba(12,4,6,.5),rgba(12,4,6,.68)),url('+FOTO_2+') center/cover #1a0a0e';
+const sn=document.getElementById('sn'),sg=sn.getContext('2d'),fl=[];
+for(let i=0;i<Math.max(70,W/3|0);i++)fl.push({x:Math.random()*W,y:Math.random()*320,v:rnd(.25,.8),r:Math.random()<.3?2:1,p:Math.random()*6});
+function snow(){sg.clearRect(0,0,W,H);sg.fillStyle='#fff';fl.forEach(f=>{f.y+=f.v*(run?1.8:1);f.x+=Math.sin(t*.03+f.p)*.3;if(f.y>322){f.y=-2;f.x=Math.random()*W}sg.globalAlpha=.55+f.r*.2;sg.fillRect(f.x|0,f.y|0,f.r,f.r)})}
+document.getElementById('stk').innerHTML=[[1,19,0],[11,19,2],[21,19,1],[6,10,3],[16,10,4],[11,1,5]].map(([a,b,k])=>`<rect x="${a}" y="${b}" width="10" height="9" fill="${PAL[k][0]}"/><rect x="${a+4}" y="${b}" width="2" height="9" fill="${PAL[k][1]}"/><rect x="${a}" y="${b+3}" width="10" height="2" fill="${PAL[k][1]}"/>`).join('');
+const MSG=['Merry Christmas, my love. 🎄','Tonight the sky is full of light, and I want you to know that among all the magic of Christmas, you are the most beautiful gift I have ever received. I flew through storm clouds and caught fifty presents, but none of them mean anything compared to one thing: getting to celebrate Christmas with you.','Thank you for being in my life. Thank you for every laugh that makes an ordinary day feel special, for every hand you held when I was tired, and for your patience when I was not yet my best. You taught me that love is not only beautiful words, but showing up, listening, and choosing each other every single day.','Christmas always reminds me of sincere love, the kind that gives without asking and warms without saying much. That is exactly how I feel whenever I am with you. With you, the coldest night feels warm, and a long road feels like an adventure I want to travel forever.','This Christmas, I pray and wish:','✦ May your heart always be full of peace and joy.','✦ May good health and strength be with you in every step.','✦ May the dreams you quietly keep come true, one by one.','✦ May our laughter never run out, even on the hardest days.','✦ May we always be each other’s home.','I know our journey has not always been smooth. There were times we misunderstood each other, and times we were tired. But every time, we chose to stay, to learn, and to grow together. That is what makes me more certain that you are the one I want to walk beside through every season and every Christmas to come.','I promise to keep taking care of you, to cherish you, and to love you in a way that is simple but sincere. I want to be the first to hear your stories, the first to smile when you are happy, and the first to hold you when the world feels heavy.','If the stars tonight could speak, they would surely say that we are so lucky to have found each other. I agree with all my heart. You are the light that makes my life brighter than any aurora.','Under the Christmas tree this year, I ask for nothing but one thing: stay by my side. Let us keep tonight’s warmth, carry it into the new year, and into all the years after.','Merry Christmas, my love. May peace, joy, and love be with you always. I love you, today, tomorrow, and forever. ❤️','With all my love, always yours 🎅'];
+document.getElementById('msg').innerHTML=MSG.map(p=>'<p>'+p+'</p>').join('');
+function showEnd(){run=false;E.style.display='block'}
+document.getElementById('again').onclick=()=>{E.style.display='none';won=false;run=false;score=0;stack=[];objs=[]};
+frame();
+</script></body></html>
